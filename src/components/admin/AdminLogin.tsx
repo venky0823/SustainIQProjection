@@ -1,16 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { isFirebaseConfigured } from '../../firebase/config'
-import { signInAdmin } from '../../firebase/services'
-import { useAchievementToast } from '../../hooks/useAchievementToast'
-import { MinecraftItemIcon } from '../MinecraftIcons'
-import { PixelButton } from '../PixelButton'
+import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { supabase } from '../../lib/supabase'
 
 interface AdminLoginProps {
-  onClickSfx: () => void
+  onSuccess: () => void
 }
 
-export function AdminLogin({ onClickSfx }: AdminLoginProps) {
-  const { showAchievement } = useAchievementToast()
+export function AdminLogin({ onSuccess }: AdminLoginProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -18,79 +15,77 @@ export function AdminLogin({ onClickSfx }: AdminLoginProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    setError(null)
-    if (!isFirebaseConfigured) {
-      setError('Firebase is not configured yet. Add your VITE_FIREBASE_* env vars first.')
+    if (!supabase) {
+      setError('Supabase client is not configured.')
       return
     }
     setSubmitting(true)
+    setError(null)
+
     try {
-      await signInAdmin(email, password)
-      showAchievement('Signed in to CraftSite Admin', {
-        title: 'Achievement Get!',
-        icon: 'emerald',
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
       })
+
+      if (signInError) throw signInError
+
+      const role = data.user?.app_metadata?.role
+      if (role !== 'admin') {
+        await supabase.auth.signOut()
+        throw new Error('Access denied: This account does not have administrator privileges.')
+      }
+
+      onSuccess()
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Invalid email or password.'
-      setError(msg.replace('Firebase: ', ''))
+      setError(err instanceof Error ? err.message : 'Authentication failed.')
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <div className="flex-1 flex items-center justify-center px-4 py-10">
-      <div className="mc-gui-window-dark max-w-md w-full p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col items-center text-center gap-3">
-          <div className="mc-inv-slot p-3">
-            <MinecraftItemIcon id="creeper" size={44} />
+    <div className="min-h-screen bg-[#0B0D11] text-[#F5F7FA] flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-[28px] bg-[#14171F] border border-white/10 shadow-2xl p-7 sm:p-9">
+        <div className="flex items-center justify-between mb-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Sustain IQ Control</span>
           </div>
-          <h2 className="font-pixel text-base sm:text-lg text-[#FCDB05] torch-glow-heading">
-            ADMIN SIGN IN
-          </h2>
-          <p className="font-vt text-xl text-zinc-300 leading-snug">
-            Enter your Firebase Authentication operator credentials to manage the live showcase,
-            timer, and schedule.
-          </p>
+          <Link
+            to="/display"
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Public Display</span>
+          </Link>
         </div>
 
-        {!isFirebaseConfigured && (
-          <div className="bg-[#3f1616] border-3 border-[#b91c1c] p-3 font-vt text-lg text-red-200">
-            Firebase config missing. Create <code>.env.local</code> from{' '}
-            <code>.env.example</code> (see <code>README.md</code>) and restart the dev server.
-          </div>
-        )}
+        <h1 className="text-2xl font-bold tracking-tight">Administrator Sign In</h1>
+        <p className="text-sm text-zinc-400 mt-1.5">
+          Authenticate to manage slides, live 24-hour timer, itinerary, and theme settings.
+        </p>
 
-        {error && (
-          <div
-            role="alert"
-            className="bg-[#3f1616] border-3 border-[#ef4444] p-3 font-vt text-lg text-red-200"
-          >
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="admin-email" className="block font-pixel text-[10px] text-zinc-200">
-              ADMIN EMAIL
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div>
+            <label htmlFor="admin-email" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Admin Email
             </label>
             <input
               id="admin-email"
               type="email"
               required
-              autoComplete="username"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@craftsite.com"
-              className="mc-input w-full px-3 py-2.5 font-vt text-2xl"
+              placeholder="admin@sustainiq.com"
+              className="w-full rounded-xl bg-[#0D0F15] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition"
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="admin-password" className="block font-pixel text-[10px] text-zinc-200">
-              PASSWORD
+          <div>
+            <label htmlFor="admin-password" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Password
             </label>
             <input
               id="admin-password"
@@ -100,19 +95,24 @@ export function AdminLogin({ onClickSfx }: AdminLoginProps) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••••"
-              className="mc-input w-full px-3 py-2.5 font-vt text-2xl"
+              className="w-full rounded-xl bg-[#0D0F15] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition"
             />
           </div>
 
-          <PixelButton
+          {error && (
+            <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-3.5 py-2.5 text-xs text-rose-300">
+              {error}
+            </div>
+          )}
+
+          <button
             type="submit"
-            variant="grass"
-            disabled={submitting || !isFirebaseConfigured}
-            onSoundClick={onClickSfx}
-            className="w-full py-3"
+            disabled={submitting}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2.5 text-sm font-semibold text-white transition cursor-pointer"
           >
-            {submitting ? 'AUTHENTICATING...' : '▶ SIGN IN TO WORLD'}
-          </PixelButton>
+            <Lock className="w-4 h-4" />
+            <span>{submitting ? 'Verifying...' : 'Sign In to Control Panel'}</span>
+          </button>
         </form>
       </div>
     </div>
