@@ -26,7 +26,8 @@ import { useDashboardSync } from '../hooks/useDashboardSync'
 import { useServerClock } from '../hooks/useServerClock'
 import { updateDashboardState } from '../lib/dashboardApi'
 import { supabase } from '../lib/supabase'
-import type { DashboardState } from '../types/dashboard'
+import { THEMES, type PresetThemeId } from '../lib/themes'
+import type { DashboardState, ThemeId } from '../types/dashboard'
 
 type AdminTab = 'slides' | 'timer' | 'itinerary' | 'appearance' | 'preview'
 
@@ -209,6 +210,38 @@ export default function AdminPage() {
               <span>
                 {connectedDisplays} {connectedDisplays === 1 ? 'Display' : 'Displays'} Online
               </span>
+            </div>
+
+            {/* Quick Theme Switcher */}
+            <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#161922] border border-white/10 px-2.5 py-1">
+              <Palette className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              <select
+                aria-label="Quick Theme Selector"
+                value={previewState.theme}
+                onChange={(e) => {
+                  const chosen = e.target.value as ThemeId
+                  if (chosen === 'custom') {
+                    setActiveTab('appearance')
+                    void handleStateUpdate({ theme: 'custom' })
+                  } else {
+                    const preset = THEMES[chosen as PresetThemeId]
+                    void handleStateUpdate({
+                      theme: chosen,
+                      accent_color: preset.defaultAccent,
+                    }).then(() => notify(`Applied ${preset.name} theme.`))
+                  }
+                }}
+                className="bg-transparent text-xs font-medium text-zinc-200 focus:outline-none cursor-pointer"
+              >
+                {Object.values(THEMES).map((t) => (
+                  <option key={t.id} value={t.id} className="bg-[#161922] text-white">
+                    {t.name}
+                  </option>
+                ))}
+                <option value="custom" className="bg-[#161922] text-white">
+                  Custom Studio...
+                </option>
+              </select>
             </div>
 
             {/* Instant vs Draft Preview Mode */}

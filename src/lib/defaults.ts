@@ -29,6 +29,7 @@ export const DEFAULT_DASHBOARD_STATE: DashboardState = {
   announcement_message: '',
   announcement_level: 'info',
   presentation_lock: true,
+  custom_theme: null,
   updated_at: new Date().toISOString(),
 }
 

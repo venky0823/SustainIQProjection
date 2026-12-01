@@ -34,7 +34,7 @@ export function EventDashboardView({
   isFullscreen = false,
   onToggleFullscreen,
 }: EventDashboardViewProps) {
-  const theme = getThemeTokens(state.theme)
+  const theme = getThemeTokens(state.theme, state.custom_theme)
   const accent = state.accent_color || theme.defaultAccent
 
   return (

@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS public.live_dashboard_state (
   announcement_message TEXT NOT NULL DEFAULT '',
   announcement_level TEXT NOT NULL DEFAULT 'info',
   presentation_lock BOOLEAN NOT NULL DEFAULT true,
+  custom_theme JSONB NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

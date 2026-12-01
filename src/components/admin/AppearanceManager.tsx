@@ -1,13 +1,59 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Palette, RotateCcw } from 'lucide-react'
+import { AlertTriangle, Check, Palette, RotateCcw, Sliders } from 'lucide-react'
 import { resetDashboardToDefaults } from '../../lib/dashboardApi'
-import { ACCENT_PRESETS, THEMES } from '../../lib/themes'
-import type { DashboardState, ThemeId } from '../../types/dashboard'
+import {
+  ACCENT_PRESETS,
+  DEFAULT_CUSTOM_THEME,
+  THEMES,
+  buildCustomThemeTokens,
+} from '../../lib/themes'
+import type { CustomThemeConfig, DashboardState, ThemeId } from '../../types/dashboard'
 
 interface AppearanceManagerProps {
   state: DashboardState
   onUpdateState: (patch: Partial<Omit<DashboardState, 'id'>>) => Promise<void>
   onNotify: (msg: string, tone?: 'success' | 'error') => void
+}
+
+function MiniThemePreview({
+  canvasBg,
+  shellBg,
+  cardBg,
+  accent,
+}: {
+  canvasBg: string
+  shellBg: string
+  cardBg: string
+  accent: string
+}) {
+  return (
+    <div
+      className="w-full h-14 rounded-xl p-1.5 flex items-stretch gap-1 border border-black/10"
+      style={{ backgroundColor: canvasBg }}
+    >
+      <div
+        className="w-full h-full rounded-lg p-1 grid grid-cols-3 gap-1"
+        style={{ backgroundColor: shellBg }}
+      >
+        <div className="col-span-2 flex flex-col gap-1">
+          <div className="flex-1 rounded-[4px]" style={{ backgroundColor: cardBg }} />
+          <div
+            className="h-3 rounded-[4px] flex items-center px-1"
+            style={{ backgroundColor: cardBg }}
+          >
+            <span className="w-3 h-1 rounded-full" style={{ backgroundColor: accent }} />
+          </div>
+        </div>
+        <div
+          className="col-span-1 rounded-[4px] p-1 flex flex-col gap-1"
+          style={{ backgroundColor: cardBg }}
+        >
+          <span className="w-full h-1 rounded-full opacity-40" style={{ backgroundColor: accent }} />
+          <span className="w-2/3 h-1 rounded-full opacity-25" style={{ backgroundColor: accent }} />
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function AppearanceManager({
@@ -17,6 +63,10 @@ export function AppearanceManager({
 }: AppearanceManagerProps) {
   const [title, setTitle] = useState(state.event_title)
   const [subtitle, setSubtitle] = useState(state.event_subtitle)
+  const [customDraft, setCustomDraft] = useState<CustomThemeConfig>(
+    state.custom_theme ?? DEFAULT_CUSTOM_THEME,
+  )
+  const [accentInput, setAccentInput] = useState(state.accent_color)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetting, setResetting] = useState(false)
 
@@ -24,6 +74,16 @@ export function AppearanceManager({
     setTitle(state.event_title)
     setSubtitle(state.event_subtitle)
   }, [state.event_title, state.event_subtitle])
+
+  useEffect(() => {
+    if (state.custom_theme) {
+      setCustomDraft(state.custom_theme)
+    }
+  }, [state.custom_theme])
+
+  useEffect(() => {
+    setAccentInput(state.accent_color)
+  }, [state.accent_color])
 
   const handleReset = async () => {
     setResetting(true)
@@ -37,6 +97,16 @@ export function AppearanceManager({
       setResetting(false)
     }
   }
+
+  const updateCustomField = async (patch: Partial<CustomThemeConfig>) => {
+    const next = { ...customDraft, ...patch }
+    setCustomDraft(next)
+    if (state.theme === 'custom') {
+      await onUpdateState({ theme: 'custom', custom_theme: next })
+    }
+  }
+
+  const customPreview = buildCustomThemeTokens(customDraft)
 
   return (
     <div className="space-y-6">
@@ -76,11 +146,18 @@ export function AppearanceManager({
         </button>
       </div>
 
-      {/* Visual Theme Selector */}
-      <div className="rounded-2xl bg-[#161922] border border-white/10 p-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <Palette className="w-4 h-4 text-blue-400" />
-          <h2 className="text-base font-semibold text-white">Visual Theme</h2>
+      {/* Visual Theme Gallery */}
+      <div className="rounded-2xl bg-[#161922] border border-white/10 p-5 space-y-5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Palette className="w-4 h-4 text-blue-400" />
+            <div>
+              <h2 className="text-base font-semibold text-white">Visual Theme Gallery</h2>
+              <p className="text-xs text-zinc-400">
+                Choose a curated event theme or craft a custom color palette for all displays.
+              </p>
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -96,34 +173,176 @@ export function AppearanceManager({
                     accent_color: t.defaultAccent,
                   }).then(() => onNotify(`Applied ${t.name} theme.`))
                 }
-                className={`text-left rounded-2xl p-3.5 border transition cursor-pointer ${
+                className={`text-left rounded-2xl p-3 border transition cursor-pointer space-y-2.5 ${
                   active
-                    ? 'border-blue-500 bg-blue-500/10'
+                    ? 'border-blue-500 bg-blue-500/10 ring-1 ring-blue-500/40'
                     : 'border-white/10 bg-[#0D0F15] hover:border-white/25'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-white">{t.name}</span>
-                  <div className="flex items-center gap-1">
-                    <span
-                      className="w-4 h-4 rounded-full border border-white/20"
-                      style={{ backgroundColor: t.shellBg }}
-                    />
-                    <span
-                      className="w-4 h-4 rounded-full border border-white/20"
-                      style={{ backgroundColor: t.defaultAccent }}
-                    />
+                <MiniThemePreview
+                  canvasBg={t.canvasBg}
+                  shellBg={t.shellBg}
+                  cardBg={t.cardBg}
+                  accent={t.defaultAccent}
+                />
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-white">{t.name}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-zinc-400">
+                        {t.isDark ? 'Dark' : 'Light'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">{t.description}</p>
                   </div>
+                  {active && (
+                    <span className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
+                  )}
                 </div>
-                <p className="text-[11px] text-zinc-400 mt-1">{t.description}</p>
               </button>
             )
           })}
+
+          {/* Custom Theme Card */}
+          <button
+            type="button"
+            onClick={() =>
+              void onUpdateState({
+                theme: 'custom',
+                custom_theme: customDraft,
+              }).then(() => onNotify('Switched to Custom Studio theme.'))
+            }
+            className={`sm:col-span-2 text-left rounded-2xl p-3 border transition cursor-pointer space-y-2.5 ${
+              state.theme === 'custom'
+                ? 'border-blue-500 bg-blue-500/10 ring-1 ring-blue-500/40'
+                : 'border-white/10 bg-[#0D0F15] hover:border-white/25'
+            }`}
+          >
+            <MiniThemePreview
+              canvasBg={customPreview.canvasBg}
+              shellBg={customPreview.shellBg}
+              cardBg={customPreview.cardBg}
+              accent={state.accent_color}
+            />
+            <div className="flex items-center justify-between px-0.5">
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <Sliders className="w-3.5 h-3.5 text-blue-400" />
+                  <span className="text-xs font-semibold text-white">Custom Theme Studio</span>
+                </div>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Pick your own background, container, card surface, and text colors below.
+                </p>
+              </div>
+              {state.theme === 'custom' && (
+                <span className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center shrink-0">
+                  <Check className="w-3 h-3" />
+                </span>
+              )}
+            </div>
+          </button>
         </div>
 
-        {/* Accent Color */}
-        <div className="pt-2 border-t border-white/10">
-          <label className="block text-xs font-medium text-zinc-400 mb-2">Accent Color</label>
+        {/* Custom Color Controls */}
+        <div className="rounded-xl bg-[#0D0F15] border border-white/10 p-4 space-y-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <span className="text-xs font-semibold text-white">Custom Palette Builder</span>
+            <div className="inline-flex rounded-lg bg-[#161922] border border-white/10 p-0.5">
+              {(['light', 'dark'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() =>
+                    void updateCustomField({
+                      mode,
+                      ...(mode === 'light'
+                        ? {
+                            canvasBg: '#F3F3F0',
+                            shellBg: '#F9F9F7',
+                            cardBg: '#FFFFFF',
+                            textPrimary: '#111318',
+                          }
+                        : {
+                            canvasBg: '#0E1218',
+                            shellBg: '#141922',
+                            cardBg: '#1B2230',
+                            textPrimary: '#F8FAFC',
+                          }),
+                    })
+                  }
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize transition cursor-pointer ${
+                    customDraft.mode === mode
+                      ? 'bg-blue-600 text-white'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {mode} Base
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {(
+              [
+                { key: 'canvasBg', label: 'Outer Canvas' },
+                { key: 'shellBg', label: 'Main Frame' },
+                { key: 'cardBg', label: 'Card Surface' },
+                { key: 'textPrimary', label: 'Primary Text' },
+              ] as const
+            ).map(({ key, label }) => (
+              <div key={key} className="space-y-1">
+                <label className="block text-[11px] text-zinc-400">{label}</label>
+                <div className="flex items-center gap-2 rounded-lg bg-[#161922] border border-white/10 px-2 py-1.5">
+                  <input
+                    type="color"
+                    value={customDraft[key]}
+                    onChange={(e) => void updateCustomField({ [key]: e.target.value })}
+                    className="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
+                  />
+                  <input
+                    type="text"
+                    value={customDraft[key]}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setCustomDraft((prev) => ({ ...prev, [key]: v }))
+                      if (/^#[0-9a-fA-F]{6}$/.test(v) && state.theme === 'custom') {
+                        void onUpdateState({
+                          theme: 'custom',
+                          custom_theme: { ...customDraft, [key]: v },
+                        })
+                      }
+                    }}
+                    className="w-full bg-transparent text-[11px] font-tabular text-zinc-200 focus:outline-none"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {state.theme !== 'custom' && (
+            <button
+              type="button"
+              onClick={() =>
+                void onUpdateState({
+                  theme: 'custom',
+                  custom_theme: customDraft,
+                }).then(() => onNotify('Applied custom color theme.'))
+              }
+              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition cursor-pointer"
+            >
+              Apply Custom Theme
+            </button>
+          )}
+        </div>
+
+        {/* Accent Color (presets + custom color picker) */}
+        <div className="pt-2 border-t border-white/10 space-y-2.5">
+          <label className="block text-xs font-medium text-zinc-400">
+            Accent Color (works with any theme)
+          </label>
           <div className="flex flex-wrap items-center gap-2">
             {ACCENT_PRESETS.map((preset) => (
               <button
@@ -147,6 +366,34 @@ export function AppearanceManager({
                 <span>{preset.label}</span>
               </button>
             ))}
+
+            {/* Custom Accent Color Picker */}
+            <div className="inline-flex items-center gap-2 rounded-xl bg-[#0D0F15] border border-white/10 px-2.5 py-1">
+              <input
+                type="color"
+                aria-label="Custom accent color"
+                value={/^#[0-9a-fA-F]{6}$/.test(accentInput) ? accentInput : '#2563EB'}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setAccentInput(val)
+                  void onUpdateState({ accent_color: val })
+                }}
+                className="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0"
+              />
+              <input
+                type="text"
+                aria-label="Custom accent hex"
+                value={accentInput}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setAccentInput(val)
+                  if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+                    void onUpdateState({ accent_color: val })
+                  }
+                }}
+                className="w-16 bg-transparent text-xs font-tabular text-zinc-200 focus:outline-none"
+              />
+            </div>
           </div>
         </div>
       </div>

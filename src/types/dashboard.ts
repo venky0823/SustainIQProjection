@@ -3,6 +3,19 @@ export type ThemeId =
   | 'obsidian-dark'
   | 'sustain-emerald'
   | 'linear-lavender'
+  | 'nordic-mist'
+  | 'midnight-cobalt'
+  | 'warm-terracotta'
+  | 'monochrome-ink'
+  | 'custom'
+
+export interface CustomThemeConfig {
+  mode: 'light' | 'dark'
+  canvasBg: string
+  shellBg: string
+  cardBg: string
+  textPrimary: string
+}
 
 export type SlideTransition = 'crossfade' | 'slide' | 'zoom'
 export type SlideObjectFit = 'cover' | 'contain'
@@ -41,6 +54,7 @@ export interface DashboardState {
   announcement_message: string
   announcement_level: AnnouncementLevel
   presentation_lock: boolean
+  custom_theme: CustomThemeConfig | null
   updated_at: string
 }
 
