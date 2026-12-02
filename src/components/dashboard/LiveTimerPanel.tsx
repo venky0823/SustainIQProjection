@@ -1,8 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Clock3, Timer } from 'lucide-react'
+import { Clock3 } from 'lucide-react'
 import { computeTimerValues, formatISTClock } from '../../lib/time'
+import { EVENT_START_MS } from '../../lib/eventDisplay'
 import type { ThemeTokens } from '../../lib/themes'
 import type { DashboardState } from '../../types/dashboard'
+import { PickaxesCross } from '../voxel/PixelIcons'
 
 interface LiveTimerPanelProps {
   state: DashboardState
@@ -11,63 +13,55 @@ interface LiveTimerPanelProps {
   isPreview?: boolean
 }
 
-function DigitSegment({
+function toParts(ms: number) {
+  const totalSeconds = Math.floor(Math.max(0, ms) / 1000)
+  return {
+    hours: String(Math.floor(totalSeconds / 3600)).padStart(2, '0'),
+    minutes: String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0'),
+    seconds: String(totalSeconds % 60).padStart(2, '0'),
+  }
+}
+
+function CountBox({
   value,
   label,
-  theme,
-  accent,
-  isCompleted,
   isPreview,
+  isCompleted,
 }: {
   value: string
   label: string
-  theme: ThemeTokens
-  accent: string
-  isCompleted: boolean
   isPreview?: boolean
+  isCompleted?: boolean
 }) {
   return (
     <div className="flex flex-col items-center">
       <div
-        className={`relative overflow-hidden flex items-center justify-center rounded-2xl ${
+        className={`vx-count-box relative flex items-center justify-center overflow-hidden ${
           isPreview
-            ? 'px-2.5 py-1.5 min-w-[46px]'
-            : 'px-3.5 py-2 sm:px-5 sm:py-2.5 min-w-[74px] sm:min-w-[110px] xl:min-w-[132px]'
+            ? 'min-w-[34px] px-1.5 py-1'
+            : 'min-w-[52px] px-2 py-1.5 sm:min-w-[72px] sm:px-3.5 sm:py-2'
         }`}
-        style={{
-          backgroundColor: theme.cardElevatedBg,
-          border: `1px solid ${isCompleted ? 'rgba(225, 29, 72, 0.35)' : theme.cardBorder}`,
-        }}
       >
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
             key={value}
-            initial={{ y: 8, opacity: 0.3 }}
+            initial={{ y: 8, opacity: 0.2 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -8, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className={`font-tabular font-bold tracking-tight leading-none select-none ${
-              isPreview
-                ? 'text-xl'
-                : 'text-3xl sm:text-5xl lg:text-[3.4rem] xl:text-[4.15rem]'
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className={`vx-count-num select-none ${
+              isPreview ? 'text-base' : 'text-xl sm:text-[2rem]'
             }`}
-            style={{
-              color: isCompleted ? '#F43F5E' : theme.textPrimary,
-            }}
+            style={isCompleted ? { color: '#a82f4d' } : undefined}
           >
             {value}
           </motion.span>
         </AnimatePresence>
-        <span
-          className="absolute bottom-0 inset-x-4 h-[2px] rounded-full opacity-55"
-          style={{ backgroundColor: isCompleted ? '#F43F5E' : accent }}
-        />
       </div>
       <span
-        className={`mt-1.5 uppercase tracking-[0.18em] font-semibold ${
-          isPreview ? 'text-[8px]' : 'text-[10px] sm:text-[11px]'
+        className={`vx-count-label mt-1 uppercase ${
+          isPreview ? 'text-[0.28rem]' : 'text-[0.36rem] sm:text-[0.44rem]'
         }`}
-        style={{ color: theme.textMuted }}
       >
         {label}
       </span>
@@ -78,152 +72,144 @@ function DigitSegment({
 export function LiveTimerPanel({ state, theme, nowMs, isPreview = false }: LiveTimerPanelProps) {
   const timer = computeTimerValues(state, nowMs)
   const accent = state.accent_color || theme.defaultAccent
-  const isCompleted = timer.effectiveStatus === 'completed'
 
-  const statusMeta = {
-    running: { label: 'Live', dot: '#10B981', pulse: true },
-    paused: { label: 'Paused', dot: '#F59E0B', pulse: false },
-    idle: { label: 'Standby', dot: theme.textMuted, pulse: false },
-    completed: { label: 'Time Elapsed', dot: '#F43F5E', pulse: true },
-  }[timer.effectiveStatus]
+  // The synchronized timer wins as soon as an admin starts, pauses, or sets a
+  // target. While untouched (idle, no target) the panel previews the event
+  // start countdown using existing event metadata only.
+  const usesEventTarget =
+    state.timer_status === 'idle' &&
+    !state.timer_target_at &&
+    !state.timer_started_at &&
+    (Number(state.timer_elapsed_ms) || 0) === 0
+
+  const eventRemainingMs = Math.max(0, EVENT_START_MS - nowMs)
+  const display = usesEventTarget ? toParts(eventRemainingMs) : timer
+  const isCompleted = usesEventTarget ? eventRemainingMs <= 0 : timer.effectiveStatus === 'completed'
+  const eventLive = usesEventTarget && eventRemainingMs <= 0
+
+  const label = usesEventTarget
+    ? eventLive
+      ? 'HACKATHON IS LIVE'
+      : 'HACKATHON BEGINS IN'
+    : state.timer_label || (state.timer_mode === 'countdown' ? '24-HOUR COUNTDOWN' : 'ELAPSED TIME')
+
+  const statusMeta = usesEventTarget
+    ? eventLive
+      ? { label: 'Live', dot: '#5dbb3f', pulse: true }
+      : { label: 'Countdown', dot: '#f5c518', pulse: true }
+    : {
+        running: { label: 'Live', dot: '#10B981', pulse: true },
+        paused: { label: 'Paused', dot: '#F59E0B', pulse: false },
+        idle: { label: 'Standby', dot: '#8a6a48', pulse: false },
+        completed: { label: 'Time Elapsed', dot: '#F43F5E', pulse: true },
+      }[timer.effectiveStatus]
 
   return (
     <section
-      aria-label="Live 24-Hour Event Timer"
-      className="relative w-full h-full overflow-hidden rounded-[22px] flex flex-col justify-between px-4 py-3.5 sm:px-6 sm:py-4"
-      style={{
-        backgroundColor: theme.cardBg,
-        border: `1px solid ${theme.cardBorder}`,
-        boxShadow: theme.cardShadow,
-      }}
+      aria-label="Hackathon countdown"
+      className={`vx-wood relative flex h-full flex-col justify-between ${
+        isPreview ? 'gap-1 p-2' : 'gap-2 p-3 sm:p-4'
+      }`}
     >
-      {/* Top metadata row */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className={`rounded-lg flex items-center justify-center shrink-0 ${
-              isPreview ? 'w-5 h-5' : 'w-7 h-7'
-            }`}
-            style={{ backgroundColor: theme.pillBg, color: accent }}
-          >
-            <Timer className={isPreview ? 'w-3 h-3' : 'w-4 h-4'} />
-          </div>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          {!isPreview && <PickaxesCross className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />}
           <div className="min-w-0">
             <p
-              className={`font-semibold uppercase tracking-[0.16em] truncate ${
-                isPreview ? 'text-[9px]' : 'text-[11px] sm:text-xs'
+              className={`vx-count-label truncate font-pixel leading-relaxed text-[#5c3a1e] ${
+                isPreview ? 'text-[0.3rem]' : 'text-[0.46rem] sm:text-[0.56rem]'
               }`}
-              style={{ color: theme.textSecondary }}
             >
-              {state.timer_label || (state.timer_mode === 'countdown' ? '24-Hour Countdown' : 'Elapsed Time')}
+              {label}
             </p>
+            {state.show_ist_clock && !isPreview && (
+              <p className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-[#7a5230]">
+                <Clock3 className="h-2.5 w-2.5" />
+                {formatISTClock(nowMs)} IST
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {state.show_ist_clock && (
-            <div
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full font-tabular font-medium ${
-                isPreview ? 'text-[9px]' : 'text-xs'
-              }`}
-              style={{ backgroundColor: theme.pillBg, color: theme.pillText }}
-            >
-              <Clock3 className="w-3 h-3 opacity-70" />
-              <span>{formatISTClock(nowMs)} IST</span>
-            </div>
-          )}
-
-          <div
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold uppercase tracking-wider ${
-              isPreview ? 'text-[9px]' : 'text-[11px]'
-            }`}
-            style={{ backgroundColor: theme.pillBg, color: theme.textPrimary }}
-          >
-            <span className="relative flex h-2 w-2">
-              {statusMeta.pulse && (
-                <span
-                  className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                  style={{ backgroundColor: statusMeta.dot }}
-                />
-              )}
+        <span
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[#5c3a1e]/25 bg-[#f3e0b6] px-2 py-0.5 font-bold uppercase tracking-wide text-[#5c3a1e] ${
+            isPreview ? 'text-[0.28rem]' : 'text-[0.5rem]'
+          }`}
+        >
+          <span className="relative flex h-1.5 w-1.5">
+            {statusMeta.pulse && (
               <span
-                className="relative inline-flex rounded-full h-2 w-2"
+                className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-70"
                 style={{ backgroundColor: statusMeta.dot }}
               />
-            </span>
-            <span>{statusMeta.label}</span>
-          </div>
-        </div>
+            )}
+            <span
+              className="relative inline-flex h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: statusMeta.dot }}
+            />
+          </span>
+          {statusMeta.label}
+        </span>
       </div>
 
-      {/* Central large HH : MM : SS readout */}
-      <div className="flex items-center justify-center gap-2 sm:gap-3.5 my-auto py-1">
-        <DigitSegment
-          value={timer.hours}
-          label="Hours"
-          theme={theme}
-          accent={accent}
-          isCompleted={isCompleted}
-          isPreview={isPreview}
-        />
+      <div
+        className={`flex items-center justify-center ${
+          isPreview ? 'gap-1' : 'gap-1.5 sm:gap-2.5'
+        }`}
+      >
+        <CountBox value={display.hours} label="Hours" isPreview={isPreview} isCompleted={isCompleted} />
         <span
-          className={`font-tabular font-bold pb-5 select-none ${
-            isPreview ? 'text-lg' : 'text-2xl sm:text-4xl'
+          className={`vx-count-num select-none ${
+            isPreview ? 'text-xs' : 'text-base sm:text-2xl'
           }`}
-          style={{ color: theme.textMuted }}
         >
           :
         </span>
-        <DigitSegment
-          value={timer.minutes}
+        <CountBox
+          value={display.minutes}
           label="Minutes"
-          theme={theme}
-          accent={accent}
-          isCompleted={isCompleted}
           isPreview={isPreview}
+          isCompleted={isCompleted}
         />
         <span
-          className={`font-tabular font-bold pb-5 select-none ${
-            isPreview ? 'text-lg' : 'text-2xl sm:text-4xl'
+          className={`vx-count-num select-none ${
+            isPreview ? 'text-xs' : 'text-base sm:text-2xl'
           }`}
-          style={{ color: theme.textMuted }}
         >
           :
         </span>
-        <DigitSegment
-          value={timer.seconds}
+        <CountBox
+          value={display.seconds}
           label="Seconds"
-          theme={theme}
-          accent={accent}
-          isCompleted={isCompleted}
           isPreview={isPreview}
+          isCompleted={isCompleted}
         />
       </div>
 
-      {/* Subtle sprint progress bar */}
-      <div className="flex items-center gap-3">
-        <div
-          className="flex-1 h-1.5 rounded-full overflow-hidden"
-          style={{ backgroundColor: theme.pillBg }}
-        >
-          <motion.div
-            className="h-full rounded-full"
-            initial={false}
-            animate={{ width: `${Math.round(timer.progressRatio * 1000) / 10}%` }}
-            transition={{ duration: 0.6, ease: 'easeOut' }}
-            style={{ backgroundColor: isCompleted ? '#F43F5E' : accent }}
-          />
+      {!isPreview && (
+        <div className="flex items-center gap-2">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full border border-[#5c3a1e]/25 bg-[#e8d09a]">
+            <motion.div
+              className="h-full rounded-full"
+              initial={false}
+              animate={{
+                width: usesEventTarget
+                  ? eventLive
+                    ? '100%'
+                    : '8%'
+                  : `${Math.round(timer.progressRatio * 1000) / 10}%`,
+              }}
+              transition={{ duration: 0.6, ease: 'easeOut' }}
+              style={{
+                backgroundColor: isCompleted ? '#a82f4d' : accent,
+              }}
+            />
+          </div>
+          <span className="shrink-0 font-pixel text-[0.3rem] tracking-wider text-[#7a5230]">
+            {usesEventTarget ? 'SYNCED • IST' : `${state.timer_mode === 'countdown' ? 'COUNTDOWN' : 'ELAPSED'} • ${Math.round(timer.progressRatio * 100)}%`}
+          </span>
         </div>
-        <span
-          className={`font-tabular font-semibold shrink-0 ${
-            isPreview ? 'text-[9px]' : 'text-[11px]'
-          }`}
-          style={{ color: theme.textMuted }}
-        >
-          {state.timer_mode === 'countdown' ? 'COUNTDOWN' : 'ELAPSED'} •{' '}
-          {Math.round(timer.progressRatio * 100)}%
-        </span>
-      </div>
+      )}
     </section>
   )
 }

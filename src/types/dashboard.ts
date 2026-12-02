@@ -1,4 +1,5 @@
 export type ThemeId =
+  | 'voxel-cream'
   | 'editorial-light'
   | 'obsidian-dark'
   | 'sustain-emerald'

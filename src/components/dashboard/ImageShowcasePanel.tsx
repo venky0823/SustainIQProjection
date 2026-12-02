@@ -165,11 +165,11 @@ export function ImageShowcasePanel({
         aria-label="Event Visual Showcase"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="relative w-full h-full overflow-hidden rounded-[22px] select-none flex items-center justify-center"
+        className="relative w-full h-full overflow-hidden rounded-[8px] select-none flex items-center justify-center"
         style={{
           backgroundColor: theme.cardBg,
-          border: `1px solid ${theme.cardBorder}`,
-          boxShadow: theme.cardShadow,
+          border: 'none',
+          boxShadow: 'none',
         }}
       >
         {loading && orderedSlides.length === 0 ? (

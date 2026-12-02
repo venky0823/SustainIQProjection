@@ -10,6 +10,9 @@ import type {
 import { ImageShowcasePanel } from './ImageShowcasePanel'
 import { ItineraryPanel } from './ItineraryPanel'
 import { LiveTimerPanel } from './LiveTimerPanel'
+import { HeroStage } from '../voxel/HeroStage'
+import { InfoPills } from '../voxel/InfoPills'
+import { PixelNavbar } from '../voxel/PixelNavbar'
 
 interface EventDashboardViewProps {
   state: DashboardState
@@ -35,162 +38,141 @@ export function EventDashboardView({
   onToggleFullscreen,
 }: EventDashboardViewProps) {
   const theme = getThemeTokens(state.theme, state.custom_theme)
-  const accent = state.accent_color || theme.defaultAccent
+  const isOffline = connectionStatus === 'offline'
+  const isSyncing = connectionStatus === 'connecting' || connectionStatus === 'reconnecting'
 
   return (
     <div
-      className={`w-full transition-colors duration-500 ${
+      className={`vx-page w-full transition-colors duration-500 ${
         isPreview
-          ? 'h-full p-2.5'
-          : 'min-h-screen lg:h-screen lg:overflow-hidden p-3 sm:p-5 lg:p-6 flex items-stretch justify-center'
+          ? 'h-full p-1.5'
+          : 'flex min-h-screen items-stretch justify-center p-3 sm:p-4 lg:h-screen lg:overflow-hidden lg:p-6'
       }`}
-      style={{ backgroundColor: theme.canvasBg, color: theme.textPrimary }}
+      style={{ backgroundColor: theme.canvasBg }}
     >
-      {/* Large Rounded Outer Frame (matching wireframe proportion) */}
       <motion.div
         initial={isPreview ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className={`w-full flex flex-col ${
-          isPreview
-            ? 'h-full rounded-[22px] p-2.5 gap-2.5'
-            : 'max-w-[1920px] rounded-[28px] sm:rounded-[34px] p-3.5 sm:p-5 lg:p-6 gap-3.5 sm:gap-4 lg:gap-5 lg:h-full'
+        className={`vx-frame flex w-full flex-col ${
+          isPreview ? 'h-full rounded-[16px]' : 'max-w-[1920px] lg:h-full'
         }`}
         style={{
           backgroundColor: theme.shellBg,
-          border: `1px solid ${theme.shellBorder}`,
-          boxShadow: theme.shellShadow,
+          borderWidth: isPreview ? 4 : undefined,
+          borderRadius: isPreview ? 14 : undefined,
         }}
       >
-        {/* Ultra-minimal event identity strip */}
-        <header className="flex items-center justify-between gap-3 px-1 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
-              style={{ backgroundColor: accent }}
-            />
-            <span
-              className={`font-bold tracking-tight uppercase truncate ${
-                isPreview ? 'text-[11px]' : 'text-sm sm:text-base'
-              }`}
-              style={{ color: theme.textPrimary }}
-            >
-              {state.event_title || 'SUSTAIN IQ'}
-            </span>
-            {state.event_subtitle && (
+        {/* Browser-style chrome */}
+        {!isPreview && (
+          <div className="vx-browser-bar shrink-0 px-3 py-2 sm:px-4">
+            <div className="flex items-center gap-1.5">
+              <span className="vx-dot" style={{ backgroundColor: '#ff6b6b' }} />
+              <span className="vx-dot" style={{ backgroundColor: '#f5c518' }} />
+              <span className="vx-dot" style={{ backgroundColor: '#5dbb3f' }} />
+            </div>
+
+            <div className="vx-url hidden flex-1 sm:block">sustain-iq.2026 / display</div>
+
+            <div className="ml-auto flex items-center gap-2">
               <span
-                className={`hidden sm:inline truncate ${
-                  isPreview ? 'text-[10px]' : 'text-xs sm:text-sm'
+                className={`hidden items-center gap-1.5 rounded-md border-2 px-2 py-1 font-pixel text-[0.34rem] uppercase tracking-wider sm:inline-flex ${
+                  isOffline
+                    ? 'border-amber-300/40 bg-amber-400/20 text-amber-100'
+                    : 'border-[#7ed321]/40 bg-[#7ed321]/15 text-[#e6ffd0]'
                 }`}
-                style={{ color: theme.textMuted }}
               >
-                — {state.event_subtitle}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {connectionStatus !== 'connected' && (
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
-                style={{ backgroundColor: theme.pillBg, color: '#F59E0B' }}
-              >
-                {connectionStatus === 'offline' ? (
-                  <WifiOff className="w-3 h-3" />
+                {isOffline ? (
+                  <WifiOff className="h-3 w-3" />
                 ) : (
-                  <Wifi className="w-3 h-3 animate-pulse" />
+                  <Wifi className={`h-3 w-3 ${isSyncing ? 'animate-pulse' : ''}`} />
                 )}
-                <span>{connectionStatus === 'offline' ? 'Cached' : 'Syncing'}</span>
+                {isOffline ? 'Cached' : isSyncing ? 'Syncing' : 'Live sync'}
               </span>
-            )}
 
-            {!isPreview && onToggleFullscreen && (
-              <button
-                type="button"
-                onClick={onToggleFullscreen}
-                title="Presentation Mode (F)"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition opacity-70 hover:opacity-100"
-                style={{ backgroundColor: theme.pillBg, color: theme.pillText }}
-              >
-                {isFullscreen ? (
-                  <>
-                    <Minimize2 className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Exit Fullscreen</span>
-                  </>
-                ) : (
-                  <>
-                    <Maximize2 className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Present</span>
-                  </>
-                )}
-              </button>
-            )}
+              {onToggleFullscreen && (
+                <button
+                  type="button"
+                  onClick={onToggleFullscreen}
+                  title="Presentation Mode (F)"
+                  aria-label={isFullscreen ? 'Exit presentation mode' : 'Enter presentation mode'}
+                  className="vx-icon-btn"
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="h-4 w-4" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" />
+                  )}
+                </button>
+              )}
+            </div>
           </div>
-        </header>
+        )}
 
-        {/* Three-Section Wireframe Grid:
-            Left Column (~65%): Section A (Image Display) top + Section B (24h Timer) bottom
-            Right Column (~35%): Section C (Daily Itinerary) full height */}
         <div
-          className={`flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 ${
-            isPreview ? 'gap-2.5' : 'gap-3.5 sm:gap-4 lg:gap-5'
+          className={`flex min-h-0 flex-1 flex-col ${
+            isPreview ? 'gap-1.5 p-0.5' : 'gap-3 p-3 sm:gap-4 sm:p-4 lg:gap-4 lg:p-5'
           }`}
         >
-          {/* Left Column */}
+          <PixelNavbar isPreview={isPreview} />
+
           <div
-            className={`lg:col-span-8 flex flex-col min-h-0 ${
-              isPreview ? 'gap-2.5' : 'gap-3.5 sm:gap-4 lg:gap-5'
+            className={`grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12 ${
+              isPreview ? 'gap-1.5' : 'gap-3 sm:gap-4'
             }`}
           >
-            {/* Section A: Large Image Display */}
             <div
-              className={`min-h-0 ${
-                isPreview
-                  ? 'flex-[2.2]'
-                  : 'aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:flex-[2.35]'
+              className={`flex min-h-0 flex-col lg:col-span-8 ${
+                isPreview ? 'gap-1.5' : 'gap-3 sm:gap-4'
               }`}
             >
-              <ImageShowcasePanel
-                state={state}
-                slides={slides}
-                theme={theme}
-                loading={loading}
-                interactive={!isPreview}
-                isPreview={isPreview}
-                onToggleLocalFullscreen={onToggleFullscreen}
-                isFullscreen={isFullscreen}
-              />
+              <div
+                className={`min-h-0 ${
+                  isPreview
+                    ? 'flex-[2.1]'
+                    : 'min-h-[360px] sm:min-h-[420px] lg:min-h-0 lg:flex-[2.2]'
+                }`}
+              >
+                <HeroStage state={state} isPreview={isPreview}>
+                  <ImageShowcasePanel
+                    state={state}
+                    slides={slides}
+                    theme={theme}
+                    loading={loading}
+                    interactive={!isPreview}
+                    isPreview={isPreview}
+                    onToggleLocalFullscreen={onToggleFullscreen}
+                    isFullscreen={isFullscreen}
+                  />
+                </HeroStage>
+              </div>
+
+              <div
+                className={`grid shrink-0 grid-cols-1 sm:grid-cols-[1.35fr_1fr] ${
+                  isPreview ? 'min-h-0 flex-1 gap-1.5' : 'gap-2.5 sm:gap-3'
+                }`}
+              >
+                <div className="min-h-0">
+                  <LiveTimerPanel state={state} theme={theme} nowMs={nowMs} isPreview={isPreview} />
+                </div>
+                {!isPreview && <InfoPills />}
+              </div>
             </div>
 
-            {/* Section B: Live 24-Hour Timer */}
             <div
-              className={`min-h-0 ${
-                isPreview ? 'flex-1' : 'min-h-[170px] sm:min-h-[190px] lg:min-h-0 lg:flex-1'
+              className={`min-h-0 lg:col-span-4 ${
+                isPreview ? 'h-full' : 'min-h-[420px] sm:min-h-[520px] lg:min-h-0'
               }`}
             >
-              <LiveTimerPanel
+              <ItineraryPanel
                 state={state}
+                items={itinerary}
                 theme={theme}
                 nowMs={nowMs}
+                loading={loading}
                 isPreview={isPreview}
               />
             </div>
-          </div>
-
-          {/* Right Column: Section C: Daily Itinerary */}
-          <div
-            className={`lg:col-span-4 min-h-0 ${
-              isPreview ? 'h-full' : 'h-[480px] sm:h-[540px] lg:h-full'
-            }`}
-          >
-            <ItineraryPanel
-              state={state}
-              items={itinerary}
-              theme={theme}
-              nowMs={nowMs}
-              loading={loading}
-              isPreview={isPreview}
-            />
           </div>
         </div>
       </motion.div>

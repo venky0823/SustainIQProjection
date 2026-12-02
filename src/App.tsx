@@ -11,8 +11,10 @@ export function App() {
     <BrowserRouter basename={basename}>
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[#111318] text-zinc-300 flex items-center justify-center text-sm font-medium">
-            Loading Sustain IQ Dashboard...
+          <div className="vx-page flex min-h-screen items-center justify-center p-6">
+            <div className="vx-wood px-6 py-4 font-pixel text-[0.6rem] leading-relaxed text-[#5c3a1e]">
+              LOADING SUSTAIN-IQ...
+            </div>
           </div>
         }
       >

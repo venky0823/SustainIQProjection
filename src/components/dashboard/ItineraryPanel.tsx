@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { CalendarClock, CheckCircle2, MapPin, Radio } from 'lucide-react'
+import { AlertTriangle, MapPin } from 'lucide-react'
 import { formatISTDate, formatScheduleTime, resolveItineraryStatuses } from '../../lib/time'
+import {
+  DAY2_PLACEHOLDER_ITEMS,
+  DAY2_PLACEHOLDER_NOTE,
+} from '../../lib/eventDisplay'
 import type { ThemeTokens } from '../../lib/themes'
 import type { DashboardState, ItineraryItem } from '../../types/dashboard'
+import { VoxelCube, type CubeTone } from '../voxel/PixelIcons'
 
 interface ItineraryPanelProps {
   state: DashboardState
@@ -12,6 +17,26 @@ interface ItineraryPanelProps {
   nowMs: number
   loading?: boolean
   isPreview?: boolean
+}
+
+const TONE_CYCLE: CubeTone[] = ['grass', 'sky', 'gold', 'berry', 'stone', 'wood']
+
+function toneForItem(item: ItineraryItem, index: number): CubeTone {
+  const title = item.title.toLowerCase()
+  if (title.includes('regist') || title.includes('check')) return 'sky'
+  if (title.includes('inaug') || title.includes('opening')) return 'gold'
+  if (title.includes('brief') || title.includes('rule')) return 'stone'
+  if (title.includes('problem')) return 'berry'
+  if (title.includes('award') || title.includes('closing')) return 'gold'
+  if (
+    title.includes('lunch') ||
+    title.includes('dinner') ||
+    title.includes('breakfast') ||
+    title.includes('food')
+  ) {
+    return 'wood'
+  }
+  return TONE_CYCLE[index % TONE_CYCLE.length]
 }
 
 export function ItineraryPanel({
@@ -26,252 +51,203 @@ export function ItineraryPanel({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const activeItemRef = useRef<HTMLDivElement | null>(null)
 
+  const [activeDay, setActiveDay] = useState<0 | 1>(0)
+
   const statuses = useMemo(() => resolveItineraryStatuses(items, nowMs), [items, nowMs])
 
-  const activeItemId = useMemo(() => {
-    for (const item of items) {
-      if (statuses.get(item.id) === 'active') return item.id
-    }
-    return null
-  }, [items, statuses])
+  const dayItems = useMemo(
+    () => items.filter((item) => item.day_offset === activeDay),
+    [items, activeDay],
+  )
 
-  const completedCount = useMemo(() => {
-    let count = 0
-    for (const item of items) {
-      if (statuses.get(item.id) === 'completed') count += 1
-    }
-    return count
-  }, [items, statuses])
+  const usingPlaceholder = activeDay === 1 && dayItems.length === 0 && !loading && items.length > 0
+  const visibleItems = usingPlaceholder ? DAY2_PLACEHOLDER_ITEMS : dayItems
 
-  // Auto-scroll to the active ("NOW") activity when enabled
+  const resolvedVisible = useMemo(
+    () =>
+      visibleItems.map((item) => ({
+        item,
+        status: usingPlaceholder
+          ? ('upcoming' as const)
+          : statuses.get(item.id) ?? ('upcoming' as const),
+      })),
+    [visibleItems, statuses, usingPlaceholder],
+  )
+
+  const activeItemId = resolvedVisible.find((entry) => entry.status === 'active')?.item.id ?? null
+  const completedCount = resolvedVisible.filter((entry) => entry.status === 'completed').length
+
+  // Auto-scroll to the active (“NOW”) activity on the selected day.
   useEffect(() => {
     if (!state.schedule_autoscroll || !activeItemId || !activeItemRef.current) return
-    activeItemRef.current.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center',
-    })
-  }, [activeItemId, state.schedule_autoscroll])
+    activeItemRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [activeDay, activeItemId, state.schedule_autoscroll])
 
   return (
     <aside
-      aria-label="Daily Event Itinerary"
-      className="w-full h-full overflow-hidden rounded-[22px] flex flex-col"
-      style={{
-        backgroundColor: theme.cardBg,
-        border: `1px solid ${theme.cardBorder}`,
-        boxShadow: theme.cardShadow,
-      }}
+      id="itinerary"
+      aria-label="Event itinerary"
+      className="vx-wood relative flex h-full min-h-0 w-full scroll-mt-4 flex-col overflow-hidden"
     >
-      {/* Header */}
-      <div
-        className="px-5 py-4 flex items-center justify-between gap-3 shrink-0"
-        style={{ borderBottom: `1px solid ${theme.cardBorder}` }}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-            style={{ backgroundColor: theme.pillBg, color: accent }}
+      <div className="vx-grass-strip -mx-[5px] -mt-[5px] shrink-0" />
+
+      <div className={`shrink-0 ${isPreview ? 'px-2 pb-1.5 pt-1.5' : 'px-3.5 pb-2.5 pt-3'}`}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <VoxelCube tone="grass" className="h-6 w-6 shrink-0" />
+            <div className="min-w-0">
+              <h2
+                className={`truncate font-pixel text-[#2b2118] ${
+                  isPreview ? 'text-[0.36rem]' : 'text-[0.52rem] sm:text-[0.62rem]'
+                }`}
+              >
+                Event Itinerary
+              </h2>
+              <p
+                className={`truncate font-bold text-[#7a5230] ${
+                  isPreview ? 'text-[7px]' : 'text-[10px]'
+                }`}
+              >
+                {formatISTDate(nowMs)} • IST
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`shrink-0 rounded-full border-2 border-[#5c3a1e]/25 bg-[#f3e0b6] px-2 py-0.5 font-bold text-[#5c3a1e] ${
+              isPreview ? 'text-[7px]' : 'text-[9px]'
+            }`}
           >
-            <CalendarClock className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h2
-              className={`font-bold tracking-tight truncate ${
-                isPreview ? 'text-xs' : 'text-base sm:text-lg'
-              }`}
-              style={{ color: theme.textPrimary }}
-            >
-              Daily Itinerary
-            </h2>
-            <p
-              className={`truncate ${isPreview ? 'text-[9px]' : 'text-xs'}`}
-              style={{ color: theme.textMuted }}
-            >
-              {formatISTDate(nowMs)} • IST
-            </p>
-          </div>
+            {completedCount}/{visibleItems.length} DONE
+          </span>
         </div>
 
         <div
-          className={`px-2.5 py-1 rounded-full font-tabular font-semibold shrink-0 ${
-            isPreview ? 'text-[9px]' : 'text-xs'
-          }`}
-          style={{ backgroundColor: theme.pillBg, color: theme.pillText }}
+          role="tablist"
+          aria-label="Itinerary day"
+          className={`grid grid-cols-2 ${isPreview ? 'mt-1.5 gap-1' : 'mt-2.5 gap-1.5'}`}
         >
-          {completedCount}/{items.length} Done
+          {([0, 1] as const).map((day) => (
+            <button
+              key={day}
+              type="button"
+              role="tab"
+              aria-selected={activeDay === day}
+              onClick={() => setActiveDay(day)}
+              className={`vx-tab ${activeDay === day ? 'vx-tab--active' : 'vx-tab--idle'}`}
+            >
+              Day {day + 1}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Vertical Timeline List */}
+      {usingPlaceholder && (
+        <div
+          className={`mx-2.5 mb-1.5 flex items-start gap-1.5 rounded-lg border-2 border-dashed border-[#8b5a2b]/50 bg-[#f3e0b6]/70 px-2 py-1 font-bold text-[#7a5230] ${
+            isPreview ? 'text-[6px]' : 'text-[9px]'
+          }`}
+        >
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+          <span>{DAY2_PLACEHOLDER_NOTE}</span>
+        </div>
+      )}
+
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto clean-scroll px-4 sm:px-5 py-4 space-y-2.5"
+        className={`vx-scroll min-h-0 flex-1 overflow-y-auto ${
+          isPreview ? 'space-y-1 px-1.5 pb-2' : 'space-y-1.5 px-2.5 pb-2.5'
+        }`}
       >
         {loading && items.length === 0 ? (
-          <div className="space-y-3 animate-pulse">
-            {[0, 1, 2, 3, 4].map((idx) => (
+          <div className="space-y-2">
+            {[0, 1, 2, 3].map((idx) => (
               <div
                 key={idx}
-                className="h-20 rounded-2xl"
-                style={{ backgroundColor: theme.pillBg }}
+                className={`animate-pulse rounded-lg border-2 border-[#8b5a2b]/20 bg-[#f3e0b6] ${
+                  isPreview ? 'h-8' : 'h-14'
+                }`}
               />
             ))}
           </div>
-        ) : items.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center py-12 px-4">
-            <p className="text-sm font-semibold" style={{ color: theme.textPrimary }}>
-              Schedule is empty
-            </p>
-            <p className="text-xs mt-1" style={{ color: theme.textMuted }}>
-              Add activities in the Admin Panel to populate the live timeline.
+        ) : visibleItems.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center px-4 py-10 text-center">
+            <VoxelCube tone="stone" className="mb-2 h-8 w-8" />
+            <p className="text-sm font-extrabold text-[#2b2118]">No activities yet</p>
+            <p className="mt-1 text-xs font-semibold text-[#7a5230]">
+              Add activities in the Admin console to populate this timeline.
             </p>
           </div>
         ) : (
-          <div className="relative pl-5 space-y-2.5">
-            {/* Continuous vertical timeline rail */}
-            <div
-              aria-hidden="true"
-              className="absolute left-[7px] top-3 bottom-3 w-[1.5px]"
-              style={{ backgroundColor: theme.timelineTrack }}
-            />
+          resolvedVisible.map(({ item, status }, idx) => {
+            const isActive = status === 'active'
+            const isCompleted = status === 'completed'
+            const isFeatured = /problem statement/i.test(item.title)
+            const tone = toneForItem(item, idx)
 
-            {items.map((item, idx) => {
-              const status = statuses.get(item.id) ?? 'upcoming'
-              const isActive = status === 'active'
-              const isCompleted = status === 'completed'
+            return (
+              <motion.div
+                key={item.id}
+                ref={isActive ? activeItemRef : undefined}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.26, delay: Math.min(idx * 0.03, 0.2) }}
+                className={`vx-row ${isActive ? 'vx-row--active' : ''} ${
+                  isCompleted ? 'vx-row--completed' : ''
+                } ${isFeatured && !isActive ? 'vx-row--featured' : ''}`}
+              >
+                <VoxelCube tone={tone} className={`shrink-0 ${isPreview ? 'mt-0.5 h-4 w-4' : 'mt-0.5 h-6 w-6'}`} />
 
-              return (
-                <motion.div
-                  key={item.id}
-                  ref={isActive ? activeItemRef : undefined}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.28, delay: Math.min(idx * 0.03, 0.25) }}
-                  className="relative"
-                >
-                  {/* Timeline Node */}
-                  <span
-                    aria-hidden="true"
-                    className="absolute -left-[19px] top-4 flex items-center justify-center"
-                  >
-                    {isActive ? (
-                      <span className="relative flex h-3.5 w-3.5 items-center justify-center">
-                        <span
-                          className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                          style={{ backgroundColor: accent }}
-                        />
-                        <span
-                          className="relative inline-flex rounded-full h-2.5 w-2.5 ring-4"
-                          style={{
-                            backgroundColor: accent,
-                            boxShadow: `0 0 0 3px ${accent}33`,
-                          }}
-                        />
-                      </span>
-                    ) : isCompleted ? (
-                      <CheckCircle2
-                        className="w-3.5 h-3.5"
-                        style={{ color: '#10B981', backgroundColor: theme.cardBg }}
-                      />
-                    ) : (
-                      <span
-                        className="w-2.5 h-2.5 rounded-full border-2"
-                        style={{
-                          backgroundColor: theme.cardBg,
-                          borderColor: theme.textMuted,
-                        }}
-                      />
-                    )}
-                  </span>
-
-                  {/* Activity Card */}
-                  <div
-                    className={`rounded-2xl transition-all duration-300 ${
-                      isPreview ? 'px-3 py-2' : 'px-3.5 py-3'
-                    }`}
-                    style={{
-                      backgroundColor: isActive
-                        ? theme.cardElevatedBg
-                        : isCompleted
-                          ? theme.completedBg
-                          : 'transparent',
-                      border: `1px solid ${
-                        isActive ? `${accent}66` : theme.cardBorder
-                      }`,
-                      boxShadow: isActive ? `0 8px 24px -10px ${accent}40` : 'none',
-                      opacity: isCompleted ? 0.62 : 1,
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`font-tabular font-semibold tracking-tight ${
-                          isPreview ? 'text-[9px]' : 'text-xs'
-                        }`}
-                        style={{ color: isActive ? accent : theme.textSecondary }}
-                      >
-                        {formatScheduleTime(item.start_time)} – {formatScheduleTime(item.end_time)}
-                        {item.day_offset > 0 && (
-                          <span className="ml-1.5 opacity-75">• Day {item.day_offset + 1}</span>
-                        )}
-                      </span>
-
-                      {isActive && (
-                        <span
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white shrink-0"
-                          style={{ backgroundColor: accent }}
-                        >
-                          <Radio className="w-2.5 h-2.5 animate-pulse" />
-                          NOW
-                        </span>
-                      )}
-                      {isCompleted && (
-                        <span
-                          className="text-[10px] font-semibold uppercase tracking-wider shrink-0"
-                          style={{ color: '#10B981' }}
-                        >
-                          Done
-                        </span>
-                      )}
-                    </div>
-
-                    <h3
-                      className={`font-semibold leading-snug mt-1 ${
-                        isPreview ? 'text-xs' : 'text-sm sm:text-[15px]'
-                      } ${isCompleted ? 'line-through decoration-1' : ''}`}
-                      style={{ color: theme.textPrimary }}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span
+                      className={`vx-row-time ${
+                        isActive ? 'text-[#2f7a3c]!' : ''
+                      } ${isPreview ? 'text-[6px]!' : ''}`}
                     >
-                      {item.title}
-                    </h3>
-
-                    {item.description && (
-                      <p
-                        className={`leading-relaxed mt-0.5 line-clamp-2 ${
-                          isPreview ? 'text-[10px]' : 'text-xs'
-                        }`}
-                        style={{ color: theme.textSecondary }}
-                      >
-                        {item.description}
-                      </p>
-                    )}
-
-                    {item.location && (
-                      <div
-                        className={`inline-flex items-center gap-1 mt-1.5 ${
-                          isPreview ? 'text-[9px]' : 'text-[11px]'
-                        }`}
-                        style={{ color: theme.textMuted }}
-                      >
-                        <MapPin className="w-3 h-3 shrink-0" />
-                        <span>{item.location}</span>
-                      </div>
-                    )}
+                      {formatScheduleTime(item.start_time)} – {formatScheduleTime(item.end_time)}
+                    </span>
+                    {isActive ? (
+                      <span className="vx-now shrink-0">NOW</span>
+                    ) : isCompleted ? (
+                      <span className="shrink-0 text-[8px] font-black uppercase tracking-wider text-[#2f7a3c]">
+                        Done
+                      </span>
+                    ) : isFeatured ? (
+                      <span className="shrink-0 rounded border-2 border-[#5dbb3f] bg-[#d6f5a8] px-1 py-0.5 font-pixel text-[0.24rem] uppercase text-[#2f7a3c]">
+                        PICK PS
+                      </span>
+                    ) : null}
                   </div>
-                </motion.div>
-              )
-            })}
-          </div>
+
+                  <h3
+                    className={`vx-row-title mt-0.5 ${
+                      isCompleted ? 'line-through decoration-1' : ''
+                    } ${isPreview ? 'text-[7px]!' : ''}`}
+                  >
+                    {item.title}
+                  </h3>
+
+                  {item.description && !isPreview && (
+                    <p className="mt-0.5 line-clamp-2 text-[10px] font-semibold leading-snug text-[#7a5230]">
+                      {item.description}
+                    </p>
+                  )}
+
+                  {item.location && (
+                    <div className="mt-0.5 inline-flex items-center gap-1 text-[9px] font-bold text-[#8a6a48]">
+                      <MapPin className="h-2.5 w-2.5 shrink-0" />
+                      <span className="truncate">{item.location}</span>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )
+          })
         )}
       </div>
+
+      <div className="h-1 shrink-0" style={{ backgroundColor: accent }} aria-hidden="true" />
     </aside>
   )
 }

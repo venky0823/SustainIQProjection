@@ -26,6 +26,28 @@ export interface ThemeTokens {
 export type PresetThemeId = Exclude<ThemeId, 'custom'>
 
 export const THEMES: Record<PresetThemeId, ThemeTokens> = {
+  'voxel-cream': {
+    id: 'voxel-cream',
+    name: 'Voxel Cream',
+    description: 'Pixel-art forest, parchment panels & wooden frames',
+    isDark: true,
+    canvasBg: '#0b1a2e',
+    shellBg: '#102542',
+    shellBorder: '#1f5a2a',
+    shellShadow: '0 34px 90px -30px rgba(0, 0, 0, 0.85)',
+    cardBg: '#f8ebcb',
+    cardElevatedBg: '#fff6dd',
+    cardBorder: '#8b5a2b',
+    cardShadow: '0 8px 0 rgba(0, 0, 0, 0.28)',
+    textPrimary: '#2b2118',
+    textSecondary: '#6b4a2a',
+    textMuted: '#8a6a48',
+    defaultAccent: '#5dbb3f',
+    pillBg: 'rgba(139, 90, 43, 0.12)',
+    pillText: '#5c3a1e',
+    timelineTrack: 'rgba(92, 58, 30, 0.35)',
+    completedBg: 'rgba(92, 58, 30, 0.06)',
+  },
   'editorial-light': {
     id: 'editorial-light',
     name: 'Editorial Light',
@@ -285,10 +307,11 @@ export function getThemeTokens(
   if (themeId && themeId in THEMES) {
     return THEMES[themeId as PresetThemeId]
   }
-  return THEMES['editorial-light']
+  return THEMES['voxel-cream']
 }
 
 export const ACCENT_PRESETS = [
+  { label: 'Voxel Lime', value: '#5DBB3F' },
   { label: 'Electric Blue', value: '#2563EB' },
   { label: 'Sky', value: '#0EA5E9' },
   { label: 'Emerald', value: '#10B981' },
