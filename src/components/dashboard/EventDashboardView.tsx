@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion, type Variants } from 'framer-motion'
 import { Maximize2, Minimize2, Wifi, WifiOff } from 'lucide-react'
 import { getThemeTokens } from '../../lib/themes'
 import type {
@@ -26,6 +26,26 @@ interface EventDashboardViewProps {
   onToggleFullscreen?: () => void
 }
 
+const containerVariants: Variants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.11, delayChildren: 0.05 },
+  },
+}
+
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 10 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.4,
+      ease: [0.22, 1, 0.36, 1] as [number, number, number, number],
+    },
+  },
+}
+
 export function EventDashboardView({
   state,
   slides,
@@ -51,9 +71,9 @@ export function EventDashboardView({
       style={{ backgroundColor: theme.canvasBg }}
     >
       <motion.div
-        initial={isPreview ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
         className={`vx-frame flex w-full flex-col ${
           isPreview ? 'h-full rounded-[16px]' : 'max-w-[1920px] lg:h-full'
         }`}
@@ -109,12 +129,22 @@ export function EventDashboardView({
           </div>
         )}
 
-        <div
+        <motion.div
+          variants={itemVariants}
+          initial="hidden"
+          animate="show"
           className={`flex min-h-0 flex-1 flex-col ${
             isPreview ? 'gap-1.5 p-0.5' : 'gap-3 p-3 sm:gap-4 sm:p-4 lg:gap-4 lg:p-5'
           }`}
         >
-          <PixelNavbar isPreview={isPreview} />
+          <motion.div
+            variants={itemVariants}
+            initial="hidden"
+            animate="show"
+            className="shrink-0"
+          >
+            <PixelNavbar isPreview={isPreview} />
+          </motion.div>
 
           <div
             className={`grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12 ${
@@ -133,33 +163,48 @@ export function EventDashboardView({
                     : 'min-h-[360px] sm:min-h-[420px] lg:min-h-0 lg:flex-[2.2]'
                 }`}
               >
-                <HeroStage state={state} isPreview={isPreview}>
-                  <ImageShowcasePanel
-                    state={state}
-                    slides={slides}
-                    theme={theme}
-                    loading={loading}
-                    interactive={!isPreview}
-                    isPreview={isPreview}
-                    onToggleLocalFullscreen={onToggleFullscreen}
-                    isFullscreen={isFullscreen}
-                  />
-                </HeroStage>
-              </div>
-
-              <div
-                className={`grid shrink-0 grid-cols-1 sm:grid-cols-[1.35fr_1fr] ${
-                  isPreview ? 'min-h-0 flex-1 gap-1.5' : 'gap-2.5 sm:gap-3'
-                }`}
-              >
-                <div className="min-h-0">
-                  <LiveTimerPanel state={state} theme={theme} nowMs={nowMs} isPreview={isPreview} />
-                </div>
-                {!isPreview && <InfoPills />}
+                <motion.div
+                  variants={itemVariants}
+                  initial="hidden"
+                  animate="show"
+                  className="min-h-0"
+                >
+                  <HeroStage state={state} isPreview={isPreview}>
+                    <ImageShowcasePanel
+                      state={state}
+                      slides={slides}
+                      theme={theme}
+                      loading={loading}
+                      interactive={!isPreview}
+                      isPreview={isPreview}
+                      onToggleLocalFullscreen={onToggleFullscreen}
+                      isFullscreen={isFullscreen}
+                    />
+                  </HeroStage>
+                </motion.div>
+                <motion.div
+                  variants={itemVariants}
+                  initial="hidden"
+                  animate="show"
+                  className="grid shrink-0 grid-cols-1 sm:grid-cols-[1.35fr_1fr] gap-2.5 sm:gap-3 mt-2 sm:mt-3"
+                >
+                  <div className="min-h-0">
+                    <LiveTimerPanel
+                      state={state}
+                      theme={theme}
+                      nowMs={nowMs}
+                      isPreview={isPreview}
+                    />
+                  </div>
+                  {!isPreview && <InfoPills />}
+                </motion.div>
               </div>
             </div>
 
-            <div
+            <motion.div
+              variants={itemVariants}
+              initial="hidden"
+              animate="show"
               className={`min-h-0 lg:col-span-4 ${
                 isPreview ? 'h-full' : 'min-h-[420px] sm:min-h-[520px] lg:min-h-0'
               }`}
@@ -172,9 +217,9 @@ export function EventDashboardView({
                 loading={loading}
                 isPreview={isPreview}
               />
-            </div>
+            </motion.div>
           </div>
-        </div>
+        </motion.div>
       </motion.div>
     </div>
   )

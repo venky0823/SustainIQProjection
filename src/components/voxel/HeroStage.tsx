@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { DashboardState } from '../../types/dashboard'
-import { VoxelLandscape } from './VoxelLandscape'
+import { HeroVoxelScene } from '../../assets/voxel/HeroVoxelScene'
 
 interface HeroStageProps {
   state: DashboardState
@@ -17,7 +17,8 @@ export function HeroStage({ state, isPreview = false, children }: HeroStageProps
       aria-label="Sustain IQ hero"
       className="vx-hero relative flex h-full min-h-0 w-full flex-1 scroll-mt-4 overflow-hidden"
     >
-      <VoxelLandscape />
+      {/* Layered voxel landscape backdrop (placeholder artwork — swap-ready). */}
+      <HeroVoxelScene className="inset-0 h-full w-full" />
 
       <div
         className={`relative z-10 flex h-full w-full flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center lg:gap-6 lg:p-7 ${
@@ -27,20 +28,23 @@ export function HeroStage({ state, isPreview = false, children }: HeroStageProps
         <div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:gap-2.5">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1
-              className={`vx-title ${
-                isPreview
-                  ? 'text-[0.8rem] leading-tight sm:text-[0.95rem]'
-                  : 'text-[clamp(1.45rem,3.1vw,3rem)]'
+              className={`vx-title-3d ${
+                isPreview ? 'text-[0.9rem] leading-tight sm:text-[1.1rem]' : 'text-[clamp(1.6rem,3.4vw,3.4rem)]'
               }`}
             >
-              {title}
+              <span className="vx-title-3d__depth" aria-hidden="true">
+                {title}
+              </span>
+              <span className="vx-title-3d__face">{title}</span>
             </h1>
             <span
-              className={`vx-year ${
-                isPreview ? 'text-[0.8rem]' : 'text-[clamp(1.15rem,2.4vw,2.2rem)]'
+              className={`vx-year-3d ${
+                isPreview ? 'text-[0.8rem]' : 'text-[clamp(1.3rem,2.6vw,2.4rem)]'
               }`}
+              aria-hidden="true"
             >
-              2026
+              <span className="vx-year-3d__depth">2026</span>
+              <span className="vx-year-3d__face">2026</span>
             </span>
           </div>
 

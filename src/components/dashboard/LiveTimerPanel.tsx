@@ -1,10 +1,10 @@
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Clock3 } from 'lucide-react'
+import { PixelPickaxe, PickaxesCross } from '../voxel/PixelIcons'
 import { computeTimerValues, formatISTClock } from '../../lib/time'
 import { EVENT_START_MS } from '../../lib/eventDisplay'
 import type { ThemeTokens } from '../../lib/themes'
 import type { DashboardState } from '../../types/dashboard'
-import { PickaxesCross } from '../voxel/PixelIcons'
 
 interface LiveTimerPanelProps {
   state: DashboardState
@@ -22,6 +22,7 @@ function toParts(ms: number) {
   }
 }
 
+/** Single digit cell that rolls vertically when its value changes. */
 function CountBox({
   value,
   label,
@@ -33,33 +34,52 @@ function CountBox({
   isPreview?: boolean
   isCompleted?: boolean
 }) {
+  // Track the previous value in a ref (no setState, so no cascading renders).
+  const [prevValue, setPrevValue] = useState(value)
+
+  useEffect(() => {
+    setPrevValue(value)
+  }, [value])
+
+  const digitHeight = isPreview ? 'h-[20px]' : 'h-[34px] sm:h-[44px]'
+
   return (
     <div className="flex flex-col items-center">
       <div
-        className={`vx-count-box relative flex items-center justify-center overflow-hidden ${
-          isPreview
-            ? 'min-w-[34px] px-1.5 py-1'
-            : 'min-w-[52px] px-2 py-1.5 sm:min-w-[72px] sm:px-3.5 sm:py-2'
+        className={`vx-count-box relative flex items-center justify-center overflow-hidden min-w-[52px] sm:min-w-[72px] min-h-[40px] sm:min-h-[52px] px-2 py-1.5 sm:px-3.5 sm:py-2 ${
+          isPreview ? 'min-w-[34px] px-1.5 py-1 min-h-[24px] sm:min-h-[32px]' : ''
         }`}
       >
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={value}
-            initial={{ y: 8, opacity: 0.2 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -8, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className={`vx-count-num select-none ${
-              isPreview ? 'text-base' : 'text-xl sm:text-[2rem]'
-            }`}
-            style={isCompleted ? { color: '#a82f4d' } : undefined}
-          >
-            {value}
-          </motion.span>
-        </AnimatePresence>
+        <div className={`relative overflow-hidden ${digitHeight} w-full flex items-center justify-center`}>
+          <AnimatePresence mode="sync">
+            {prevValue !== value && (
+              <motion.div
+                key="out"
+                exit={{ y: '-100%', opacity: 0 }}
+                transition={{ duration: 0.14, ease: 'easeIn' }}
+                className="absolute inset-0 flex items-center justify-center w-full"
+              >
+                <span className={`vx-count-num select-none text-center w-full ${isCompleted ? 'vx-count-num--done' : ''}`}>
+                  {prevValue}
+                </span>
+              </motion.div>
+            )}
+            <motion.div
+              key={value}
+              initial={{ y: '100%', opacity: 1 }}
+              animate={{ y: 0 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="absolute inset-0 flex items-center justify-center w-full"
+            >
+              <span className={`vx-count-num select-none text-center w-full ${isCompleted ? 'vx-count-num--done' : ''}`}>
+                {value}
+              </span>
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </div>
       <span
-        className={`vx-count-label mt-1 uppercase ${
+        className={`vx-count-label mt-1 uppercase text-center ${
           isPreview ? 'text-[0.28rem]' : 'text-[0.36rem] sm:text-[0.44rem]'
         }`}
       >
@@ -73,9 +93,6 @@ export function LiveTimerPanel({ state, theme, nowMs, isPreview = false }: LiveT
   const timer = computeTimerValues(state, nowMs)
   const accent = state.accent_color || theme.defaultAccent
 
-  // The synchronized timer wins as soon as an admin starts, pauses, or sets a
-  // target. While untouched (idle, no target) the panel previews the event
-  // start countdown using existing event metadata only.
   const usesEventTarget =
     state.timer_status === 'idle' &&
     !state.timer_target_at &&
@@ -107,13 +124,17 @@ export function LiveTimerPanel({ state, theme, nowMs, isPreview = false }: LiveT
   return (
     <section
       aria-label="Hackathon countdown"
-      className={`vx-wood relative flex h-full flex-col justify-between ${
-        isPreview ? 'gap-1 p-2' : 'gap-2 p-3 sm:p-4'
+      className={`vx-wood vx-plank-frame relative flex h-full flex-col justify-between gap-2 ${
+        isPreview ? 'p-2' : 'p-3 sm:p-4'
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex min-w-0 items-center gap-2">
-          {!isPreview && <PickaxesCross className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />}
+          {!isPreview && (
+            <div className="shrink-0">
+              <PickaxesCross className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
+            </div>
+          )}
           <div className="min-w-0">
             <p
               className={`vx-count-label truncate font-pixel leading-relaxed text-[#5c3a1e] ${
@@ -124,7 +145,7 @@ export function LiveTimerPanel({ state, theme, nowMs, isPreview = false }: LiveT
             </p>
             {state.show_ist_clock && !isPreview && (
               <p className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-[#7a5230]">
-                <Clock3 className="h-2.5 w-2.5" />
+                <PixelPickaxe className="h-2.5 w-2.5 shrink-0" />
                 {formatISTClock(nowMs)} IST
               </p>
             )}
@@ -157,9 +178,14 @@ export function LiveTimerPanel({ state, theme, nowMs, isPreview = false }: LiveT
           isPreview ? 'gap-1' : 'gap-1.5 sm:gap-2.5'
         }`}
       >
-        <CountBox value={display.hours} label="Hours" isPreview={isPreview} isCompleted={isCompleted} />
+        <CountBox
+          value={display.hours}
+          label="Hours"
+          isPreview={isPreview}
+          isCompleted={isCompleted}
+        />
         <span
-          className={`vx-count-num select-none ${
+          className={`vx-count-num select-none text-center ${
             isPreview ? 'text-xs' : 'text-base sm:text-2xl'
           }`}
         >
@@ -172,7 +198,7 @@ export function LiveTimerPanel({ state, theme, nowMs, isPreview = false }: LiveT
           isCompleted={isCompleted}
         />
         <span
-          className={`vx-count-num select-none ${
+          className={`vx-count-num select-none text-center ${
             isPreview ? 'text-xs' : 'text-base sm:text-2xl'
           }`}
         >
@@ -187,7 +213,7 @@ export function LiveTimerPanel({ state, theme, nowMs, isPreview = false }: LiveT
       </div>
 
       {!isPreview && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 px-1">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full border border-[#5c3a1e]/25 bg-[#e8d09a]">
             <motion.div
               className="h-full rounded-full"

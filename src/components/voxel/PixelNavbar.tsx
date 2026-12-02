@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Menu, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { PixelLeaf } from './PixelIcons'
 
 const NAV_ITEMS = [
@@ -35,7 +34,7 @@ export function PixelNavbar({ isPreview = false }: PixelNavbarProps) {
         </span>
       </a>
 
-      <div className="hidden items-center gap-1.5 lg:flex">
+      <div className="hidden items-center gap-1.5 lg:flex flex-1 justify-center">
         {NAV_ITEMS.map((item) => (
           <a key={item.label} href={item.href} className="vx-pill">
             {item.label}
@@ -43,18 +42,14 @@ export function PixelNavbar({ isPreview = false }: PixelNavbarProps) {
         ))}
       </div>
 
-      <div className="flex items-center gap-2">
-        <Link to="/admin" className="vx-login hidden sm:inline-flex">
-          <PixelLeaf className="h-3.5 w-3.5" />
-          Login
-        </Link>
+      <div className="flex items-center gap-2 lg:hidden">
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="vx-mobile-nav"
           aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
-          className="vx-icon-btn lg:hidden"
+          className="vx-icon-btn"
         >
           {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
         </button>
@@ -75,10 +70,6 @@ export function PixelNavbar({ isPreview = false }: PixelNavbarProps) {
               {item.label}
             </a>
           ))}
-          <Link to="/admin" onClick={close} className="vx-login mt-1 w-full">
-            <PixelLeaf className="h-3.5 w-3.5" />
-            Login
-          </Link>
         </div>
       )}
     </nav>

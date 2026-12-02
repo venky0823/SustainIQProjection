@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { AlertTriangle, MapPin } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { formatISTDate, formatScheduleTime, resolveItineraryStatuses } from '../../lib/time'
 import {
   DAY2_PLACEHOLDER_ITEMS,
@@ -8,7 +8,16 @@ import {
 } from '../../lib/eventDisplay'
 import type { ThemeTokens } from '../../lib/themes'
 import type { DashboardState, ItineraryItem } from '../../types/dashboard'
-import { VoxelCube, type CubeTone } from '../voxel/PixelIcons'
+import {
+  VoxelCube,
+  PixelCalendar,
+  PixelPin,
+  PixelChest,
+  PixelCraftingTable,
+  PixelBook,
+  PixelFlag,
+  type CubeTone,
+} from '../voxel/PixelIcons'
 
 interface ItineraryPanelProps {
   state: DashboardState
@@ -37,6 +46,39 @@ function toneForItem(item: ItineraryItem, index: number): CubeTone {
     return 'wood'
   }
   return TONE_CYCLE[index % TONE_CYCLE.length]
+}
+
+/** Render the right pixel icon for each activity type. */
+function ItemIcon({
+  item,
+  tone,
+  className,
+}: {
+  item: ItineraryItem
+  tone: CubeTone
+  className?: string
+}) {
+  const title = item.title.toLowerCase()
+  if (title.includes('regist') || title.includes('check'))
+    return <PixelCalendar className={className} />
+  if (title.includes('inaug') || title.includes('opening'))
+    return <PixelCraftingTable className={className} />
+  if (title.includes('brief') || title.includes('rule')) return <PixelBook className={className} />
+  if (title.includes('award') || title.includes('closing')) return <PixelFlag className={className} />
+  if (
+    title.includes('problem') ||
+    title.includes('submission') ||
+    title.includes('demo')
+  )
+    return <PixelChest className={className} />
+  if (
+    title.includes('lunch') ||
+    title.includes('dinner') ||
+    title.includes('breakfast') ||
+    title.includes('food')
+  )
+    return <VoxelCube tone="wood" className={className} />
+  return <VoxelCube tone={tone} className={className} />
 }
 
 export function ItineraryPanel({
@@ -125,7 +167,7 @@ export function ItineraryPanel({
         <div
           role="tablist"
           aria-label="Itinerary day"
-          className={`grid grid-cols-2 ${isPreview ? 'mt-1.5 gap-1' : 'mt-2.5 gap-1.5'}`}
+          className={`relative grid grid-cols-2 ${isPreview ? 'mt-1.5 gap-1' : 'mt-2.5 gap-1.5'}`}
         >
           {([0, 1] as const).map((day) => (
             <button
@@ -134,9 +176,20 @@ export function ItineraryPanel({
               role="tab"
               aria-selected={activeDay === day}
               onClick={() => setActiveDay(day)}
-              className={`vx-tab ${activeDay === day ? 'vx-tab--active' : 'vx-tab--idle'}`}
+              className={`vx-tab relative z-10 ${activeDay === day ? 'vx-tab--active' : 'vx-tab--idle'}`}
             >
               Day {day + 1}
+              {/* Sliding active indicator lives inside the active tab (layout-animated). */}
+              {activeDay === day && (
+                <motion.div
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 17 }}
+                  className="vx-tab-indicator"
+                  aria-hidden="true"
+                />
+              )}
             </button>
           ))}
         </div>
@@ -196,7 +249,7 @@ export function ItineraryPanel({
                   isCompleted ? 'vx-row--completed' : ''
                 } ${isFeatured && !isActive ? 'vx-row--featured' : ''}`}
               >
-                <VoxelCube tone={tone} className={`shrink-0 ${isPreview ? 'mt-0.5 h-4 w-4' : 'mt-0.5 h-6 w-6'}`} />
+                <ItemIcon item={item} tone={tone} className={`shrink-0 ${isPreview ? 'mt-0.5 h-4 w-4' : 'mt-0.5 h-6 w-6'}`} />
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1.5">
@@ -236,7 +289,7 @@ export function ItineraryPanel({
 
                   {item.location && (
                     <div className="mt-0.5 inline-flex items-center gap-1 text-[9px] font-bold text-[#8a6a48]">
-                      <MapPin className="h-2.5 w-2.5 shrink-0" />
+                      <PixelPin className="h-2.5 w-2.5 shrink-0" />
                       <span className="truncate">{item.location}</span>
                     </div>
                   )}

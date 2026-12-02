@@ -1,10 +1,10 @@
-import { CalendarDays, Clock3, MapPin } from 'lucide-react'
+import { PixelCalendar, PixelPin, PixelHourglass } from './PixelIcons'
 import { EVENT_INFO_PILLS } from '../../lib/eventDisplay'
 
 const ICONS = {
-  calendar: CalendarDays,
-  pin: MapPin,
-  clock: Clock3,
+  calendar: PixelCalendar,
+  pin: PixelPin,
+  clock: PixelHourglass,
 } as const
 
 export function InfoPills() {
@@ -19,7 +19,7 @@ export function InfoPills() {
         return (
           <div key={pill.id} className="vx-info-pill">
             <span className="vx-info-icon">
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className="h-3.5 w-3.5 shrink-0" />
             </span>
             <span className="min-w-0 leading-tight">{pill.label}</span>
           </div>
